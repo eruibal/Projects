@@ -38,20 +38,41 @@ class _PolicyReviewScreenState extends State<PolicyReviewScreen> with SingleTick
       recibos: List.generate(12, (index) {
         final num = index + 1;
         final isPaid = num <= 5;
+        // Monthly periods starting 05/06/2026 (DateTime rolls months over the year end).
+        final from = DateTime(2026, 6 + index, 5);
+        final to = DateTime(2026, 7 + index, 5);
+        final paidOn = DateTime(2026, 7 + index, 1);
+        String dmy(DateTime d) =>
+            '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
         return ReceiptItem(
           reciboNumber: num,
-          vigenciaDel: '05/${(num + 5).toString().padLeft(2, '0')}/2026',
-          vigenciaAl: '05/${(num + 6).toString().padLeft(2, '0')}/2026',
+          vigenciaDel: dmy(from),
+          vigenciaAl: dmy(to),
           importe: num == 1 ? 14133.23 : 11987.24,
           estatus: isPaid ? PaymentStatus.pagado : PaymentStatus.porVencer,
-          fechaPago: isPaid ? '01/${(num + 6).toString().padLeft(2, '0')}/2026' : null,
-          diasAntesFinPeriodo: isPaid ? (num % 4 + 1) : null,
+          fechaPago: isPaid ? dmy(paidOn) : null,
+          diasAntesFinPeriodo: isPaid ? to.difference(paidOn).inDays : null,
           formaPago: isPaid ? '03 Transferencia electrónica' : null,
-          uuidComplemento: isPaid ? '04AE8BCD-76B2-11F1-B07E-C9EFFB8${num}' : null,
+          uuidComplemento: isPaid ? '04AE8BCD-76B2-11F1-B07E-C9EFFB8$num' : null,
           folioComplemento: isPaid ? 'GMI 04071908${num}C' : null,
         );
       }),
     );
+  }
+
+  void _openReceipt(ReceiptItem receipt) {
+    showReceiptDetailSheet(
+      context,
+      receipt,
+      policy: policyData,
+      onPaymentRegistered: (_) {}, // TODO: hook up payment registration
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   @override
@@ -87,10 +108,10 @@ class _PolicyReviewScreenState extends State<PolicyReviewScreen> with SingleTick
               controller: _tabController,
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(16),
                   child: ReceiptTableWidget(
                     recibos: policyData.recibos,
-                    onReceiptTap: (r) => showReceiptDetailSheet(context, r, () {}),
+                    onReceiptTap: _openReceipt,
                   ),
                 ),
                 ListView.builder(
@@ -100,7 +121,7 @@ class _PolicyReviewScreenState extends State<PolicyReviewScreen> with SingleTick
                     final r = policyData.recibos[index];
                     return ReceiptMobileCard(
                       receipt: r,
-                      onTap: () => showReceiptDetailSheet(context, r, () {}),
+                      onTap: () => _openReceipt(r),
                     );
                   },
                 ),
