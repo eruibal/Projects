@@ -1,161 +1,162 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../models/policy_model.dart';
-import '../models/sample_policy.dart';
-import '../widgets/policy_summary_card.dart';
 import '../widgets/receipt_table_widget.dart';
 import '../widgets/receipt_mobile_card.dart';
 import '../widgets/receipt_detail_bottom_sheet.dart';
 
-/// Below this width receipts show as cards instead of the 10-column table.
-const _compactBreakpoint = 760.0;
-
-// The app's dark slate palette, shared with the registration form and the PO mockup.
-const _slateBackground = Color(0xFF0F172A);
-const _slateSurface = Color(0xFF1E293B);
-const _slateBorder = Color(0xFF334155);
-const _indigo = Color(0xFF4F46E5);
-
-/// Matches the rest of the app: slate surfaces, indigo accent, light text and
-/// the same muted gray the form uses for labels.
-ThemeData policyReviewTheme() => ThemeData(
-  useMaterial3: true,
-  brightness: Brightness.dark,
-  colorScheme: const ColorScheme.dark(
-    primary: _indigo,
-    onPrimary: Colors.white,
-    primaryContainer: Color(0xFF312E81),
-    onPrimaryContainer: Color(0xFFC7D2FE),
-    secondaryContainer: _slateBorder,
-    onSecondaryContainer: Color(0xFFCBD5E1),
-    surface: _slateSurface,
-    onSurface: Color(0xFFF1F5F9),
-    onSurfaceVariant: Color(0xFF94A3B8),
-    outline: _slateBorder,
-    outlineVariant: _slateBorder,
-  ),
-  scaffoldBackgroundColor: _slateBackground,
-  dividerTheme: const DividerThemeData(color: _slateBorder, space: 1),
-  cardTheme: CardThemeData(
-    elevation: 0,
-    color: _slateSurface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
-    ),
-  ),
-  bottomSheetTheme: const BottomSheetThemeData(backgroundColor: _slateSurface),
-  snackBarTheme: const SnackBarThemeData(
-    backgroundColor: _slateBorder,
-    contentTextStyle: TextStyle(color: Colors.white),
-  ),
-);
-
 class PolicyReviewScreen extends StatefulWidget {
-  const PolicyReviewScreen({super.key, this.initialPolicy, this.today});
-
-  final PolicyData? initialPolicy;
-
-  /// Date used when registering a payment; defaults to the current day.
-  final DateTime? today;
+  const PolicyReviewScreen({super.key});
 
   @override
   State<PolicyReviewScreen> createState() => _PolicyReviewScreenState();
 }
 
-class _PolicyReviewScreenState extends State<PolicyReviewScreen> {
-  late PolicyData _policy = widget.initialPolicy ?? samplePolicyData();
+class _PolicyReviewScreenState extends State<PolicyReviewScreen> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  late PolicyData policyData;
 
-  DateTime get _today {
-    final now = widget.today ?? DateTime.now();
-    return DateTime.utc(now.year, now.month, now.day);
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _loadSamplePolicy();
   }
 
-  void _openReceipt(BuildContext themedContext, ReceiptItem receipt) {
-    showReceiptDetailSheet(
-      themedContext,
-      receipt,
-      status: _policy.statusOf(receipt),
-      onPaymentRegistered: () => _registerPayment(receipt),
+  void _loadSamplePolicy() {
+    policyData = PolicyData(
+      polizaId: '91807X03',
+      titular: 'YOLANDA MAGDALENA TAVARES BERNAL',
+      asegurados: [
+        'YOLANDA MAGDALENA TAVARES BERNAL',
+        'YOLANDA RUIBAL TAVARES',
+        'ENRIQUE RUIBAL TAVARES',
+      ],
+      formaPago: 'Mensual',
+      fechaCorte: '31/10/2026',
+      inicioVigencia: '05/06/2026',
+      finVigencia: '05/06/2027',
+      recibos: List.generate(12, (index) {
+        final num = index + 1;
+        final isPaid = num <= 5;
+        return ReceiptItem(
+          reciboNumber: num,
+          vigenciaDel: '05/${(num + 5).toString().padLeft(2, '0')}/2026',
+          vigenciaAl: '05/${(num + 6).toString().padLeft(2, '0')}/2026',
+          importe: num == 1 ? 14133.23 : 11987.24,
+          estatus: isPaid ? PaymentStatus.pagado : PaymentStatus.porVencer,
+          fechaPago: isPaid ? '01/${(num + 6).toString().padLeft(2, '0')}/2026' : null,
+          diasAntesFinPeriodo: isPaid ? (num % 4 + 1) : null,
+          formaPago: isPaid ? '03 Transferencia electrónica' : null,
+          uuidComplemento: isPaid ? '04AE8BCD-76B2-11F1-B07E-C9EFFB8${num}' : null,
+          folioComplemento: isPaid ? 'GMI 04071908${num}C' : null,
+        );
+      }),
     );
-  }
-
-  void _registerPayment(ReceiptItem receipt) {
-    final paid = receipt.markPaid(on: _today);
-    setState(() => _policy = _policy.withReceipt(paid));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('Recibo ${receipt.reciboNumber} registrado como pagado el ${paid.fechaPagoText}')),
-      );
-  }
-
-  Future<void> _copySummary() async {
-    final p = _policy;
-    final lines = [
-      'Póliza ${p.polizaId} · ${p.formaPago}',
-      'Titular: ${p.titular}',
-      'Vigencia: ${p.inicioVigenciaText} al ${p.finVigenciaText} · Corte: ${p.fechaCorteText}',
-      'Total anual: ${p.formattedTotalAnual} · Pagado: ${p.formattedTotalPagado} · Por pagar: ${p.formattedSaldoPendiente}',
-      '',
-      for (final r in p.recibos)
-        'Recibo ${r.reciboNumber}: ${r.vigenciaDelText} - ${r.vigenciaAlText} · ${r.formattedAmount} · '
-            '${p.statusOf(r).label}${r.isPaid ? ' (${r.fechaPagoText})' : ''}',
-    ];
-    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Resumen de la póliza copiado al portapapeles')));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: policyReviewTheme(),
-      // Builder so the sheet, snackbars and widgets below read the screen theme.
-      child: Builder(builder: _buildScaffold),
-    );
-  }
-
-  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Revisión de Póliza'),
-        backgroundColor: _slateSurface,
+        backgroundColor: const Color(0xFF1B365D),
         foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
         actions: [
-          IconButton(icon: const Icon(Icons.copy_all_outlined), tooltip: 'Copiar resumen', onPressed: _copySummary),
+          IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: 'Exportar Póliza',
+            onPressed: () {},
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
+          tabs: const [
+            Tab(icon: Icon(Icons.table_chart), text: 'Tabla Completa'),
+            Tab(icon: Icon(Icons.view_agenda), text: 'Tarjetas Móvil'),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          _buildSummaryHeader(),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: ReceiptTableWidget(
+                    recibos: policyData.recibos,
+                    onReceiptTap: (r) => showReceiptDetailSheet(context, r, () {}),
+                  ),
+                ),
+                ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: policyData.recibos.length,
+                  itemBuilder: (context, index) {
+                    final r = policyData.recibos[index];
+                    return ReceiptMobileCard(
+                      receipt: r,
+                      onTap: () => showReceiptDetailSheet(context, r, () {}),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, box) {
-          final compact = box.maxWidth < _compactBreakpoint;
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1240),
-              child: ListView(
-                padding: EdgeInsets.all(compact ? 16 : 24),
-                children: [
-                  PolicySummaryCard(policy: _policy),
-                  const SizedBox(height: 16),
-                  if (compact)
-                    for (final r in _policy.recibos)
-                      ReceiptMobileCard(
-                        receipt: r,
-                        status: _policy.statusOf(r),
-                        totalReceipts: _policy.recibos.length,
-                        onTap: () => _openReceipt(context, r),
-                      )
-                  else
-                    ReceiptTableWidget(policy: _policy, onReceiptTap: (r) => _openReceipt(context, r)),
-                ],
+    );
+  }
+
+  Widget _buildSummaryHeader() {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Póliza: ${policyData.polizaId}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1B365D)),
               ),
-            ),
-          );
-        },
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0F2FE),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  policyData.formaPago,
+                  style: const TextStyle(color: Color(0xFF0369A1), fontWeight: FontWeight.w600, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('Titular: ${policyData.titular}', style: const TextStyle(fontSize: 13, color: Color(0xFF475569))),
+          const SizedBox(height: 12),
+          LinearProgressIndicator(
+            value: policyData.porcentajeAvance,
+            backgroundColor: const Color(0xFFE2E8F0),
+            color: const Color(0xFF10B981),
+            minHeight: 6,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('${policyData.recibosConPagoCount} de ${policyData.recibos.length} recibos pagados', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              Text('${(policyData.porcentajeAvance * 100).toStringAsFixed(1)}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
+            ],
+          ),
+        ],
       ),
     );
   }

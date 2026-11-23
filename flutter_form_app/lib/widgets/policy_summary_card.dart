@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../models/policy_model.dart';
-import 'payment_status_chip.dart';
 
 class PolicySummaryCard extends StatelessWidget {
   final PolicyData policy;
@@ -14,17 +13,13 @@ class PolicySummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final paid = paymentStatusColors(PaymentStatus.pagado, brightness).fg;
-    final pending = brightness == Brightness.dark ? const Color(0xFFF3B45A) : const Color(0xFFA15C00);
-    final muted = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
+    const navyColor = Color(0xFF1B365D);
 
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: subtleLine(scheme)),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -32,27 +27,42 @@ class PolicySummaryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      _Pill(
-                        text: 'Póliza ${policy.polizaId}',
-                        fg: scheme.onPrimaryContainer,
-                        bg: scheme.primaryContainer,
-                        fontSize: 14,
-                        bold: true,
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: navyColor.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                      _Pill(
-                        text: policy.formaPago,
-                        fg: scheme.onSecondaryContainer,
-                        bg: scheme.secondaryContainer,
-                        fontSize: 12,
+                      child: Text(
+                        'Póliza ${policy.polizaId}',
+                        style: const TextStyle(
+                          color: navyColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0F2FE),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        policy.formaPago,
+                        style: const TextStyle(
+                          color: Color(0xFF0369A1),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 if (onEdit != null)
                   TextButton.icon(
@@ -65,27 +75,36 @@ class PolicySummaryCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'Titular: ${policy.titular}',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: scheme.onSurface),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             ),
             if (policy.asegurados.length > 1) ...[
               const SizedBox(height: 4),
-              Text('Otros asegurados: ${policy.asegurados.sublist(1).join(', ')}', style: muted),
+              Text(
+                'Otros asegurados: ${policy.asegurados.sublist(1).join(', ')}',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              ),
             ],
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 16,
-              runSpacing: 4,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Vigencia: ${policy.inicioVigenciaText} al ${policy.finVigenciaText}', style: muted),
-                Text('Corte: ${policy.fechaCorteText}', style: muted.copyWith(fontWeight: FontWeight.w600)),
+                Text(
+                  'Vigencia: ${policy.inicioVigencia} al ${policy.finVigencia}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                ),
+                Text(
+                  'Corte: ${policy.fechaCorte}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF0D6EFD), fontWeight: FontWeight.w500),
+                ),
               ],
             ),
-            Divider(height: 24, color: subtleLine(scheme)),
+            const Divider(height: 24),
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(child: _Metric('Total Anual', policy.formattedTotalAnual, scheme.onSurface)),
-                Expanded(child: _Metric('Total Pagado', policy.formattedTotalPagado, paid)),
-                Expanded(child: _Metric('Por Pagar', policy.formattedSaldoPendiente, pending)),
+                _metricItem('Total Anual', policy.formattedTotalAnual, Colors.black87),
+                _metricItem('Total Pagado', policy.formattedTotalPagado, const Color(0xFF16A34A)),
+                _metricItem('Por Pagar', policy.formattedSaldoPendiente, const Color(0xFFD97706)),
               ],
             ),
             const SizedBox(height: 12),
@@ -93,8 +112,8 @@ class PolicySummaryCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 value: policy.porcentajeAvance,
-                backgroundColor: subtleLine(scheme),
-                valueColor: AlwaysStoppedAnimation<Color>(paid),
+                backgroundColor: const Color(0xFFE2E8F0),
+                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF16A34A)),
                 minHeight: 6,
               ),
             ),
@@ -102,15 +121,13 @@ class PolicySummaryCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Text(
-                    '${policy.recibosConPagoCount} de ${policy.recibos.length} recibos cubiertos',
-                    style: muted.copyWith(fontSize: 11),
-                  ),
+                Text(
+                  '${policy.recibosConPagoCount} de ${policy.recibos.length} recibos cubiertos',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                 ),
                 Text(
                   '${(policy.porcentajeAvance * 100).toStringAsFixed(1)}%',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: paid),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
                 ),
               ],
             ),
@@ -119,46 +136,18 @@ class PolicySummaryCard extends StatelessWidget {
       ),
     );
   }
-}
 
-class _Pill extends StatelessWidget {
-  const _Pill({required this.text, required this.fg, required this.bg, required this.fontSize, this.bold = false});
-
-  final String text;
-  final Color fg;
-  final Color bg;
-  final double fontSize;
-  final bool bold;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
-        child: Text(
-          text,
-          style: TextStyle(color: fg, fontWeight: bold ? FontWeight.bold : FontWeight.w600, fontSize: fontSize),
+  Widget _metricItem(String label, String value, Color color) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color),
         ),
-      );
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric(this.label, this.value, this.color);
-
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color)),
-          ),
-        ],
-      );
+      ],
+    );
+  }
 }

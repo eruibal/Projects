@@ -6,68 +6,39 @@ enum PaymentStatus {
   vencido,
 }
 
-extension PaymentStatusLabel on PaymentStatus {
-  String get label => switch (this) {
-        PaymentStatus.pagado => 'Pagado',
-        PaymentStatus.porVencer => 'Por vencer',
-        PaymentStatus.vencido => 'Vencido',
-      };
-}
-
-final _currency = NumberFormat.currency(locale: 'es_MX', symbol: r'$');
-final _date = DateFormat('dd/MM/yyyy');
-
-String formatCurrency(double value) => _currency.format(value);
-String formatDate(DateTime value) => _date.format(value);
-
 class ReceiptItem {
   final int reciboNumber;
-  final DateTime vigenciaDel;
-  final DateTime vigenciaAl;
+  final String vigenciaDel;
+  final String vigenciaAl;
   final double importe;
-  final DateTime? fechaPago;
+  final String? fechaPago;
+  final int? diasAntesFinPeriodo;
+  PaymentStatus estatus;
   final String? formaPago;
   final String? uuidComplemento;
   final String? folioComplemento;
   final String? notas;
 
-  const ReceiptItem({
+  ReceiptItem({
     required this.reciboNumber,
     required this.vigenciaDel,
     required this.vigenciaAl,
     required this.importe,
     this.fechaPago,
+    this.diasAntesFinPeriodo,
+    required this.estatus,
     this.formaPago,
     this.uuidComplemento,
     this.folioComplemento,
     this.notas,
   });
 
-  bool get isPaid => fechaPago != null;
+  bool get isPaid => estatus == PaymentStatus.pagado;
 
-  /// Days between the payment and the end of the period it covers.
-  int? get diasAntesFinPeriodo => fechaPago == null ? null : vigenciaAl.difference(fechaPago!).inDays;
-
-  /// A receipt is overdue when its period ended before the cut-off date and it is still unpaid.
-  PaymentStatus statusOn(DateTime fechaCorte) {
-    if (isPaid) return PaymentStatus.pagado;
-    return vigenciaAl.isBefore(fechaCorte) ? PaymentStatus.vencido : PaymentStatus.porVencer;
+  String get formattedAmount {
+    final currency = NumberFormat.currency(locale: 'es_MX', symbol: r'$');
+    return currency.format(importe);
   }
-
-  String get formattedAmount => formatCurrency(importe);
-  String get vigenciaDelText => formatDate(vigenciaDel);
-  String get vigenciaAlText => formatDate(vigenciaAl);
-  String? get fechaPagoText => fechaPago == null ? null : formatDate(fechaPago!);
-
-  ReceiptItem markPaid({required DateTime on, String? formaPago}) => ReceiptItem(
-        reciboNumber: reciboNumber,
-        vigenciaDel: vigenciaDel,
-        vigenciaAl: vigenciaAl,
-        importe: importe,
-        fechaPago: on,
-        formaPago: formaPago,
-        notas: notas,
-      );
 }
 
 class PolicyData {
@@ -75,12 +46,12 @@ class PolicyData {
   final String titular;
   final List<String> asegurados;
   final String formaPago;
-  final DateTime fechaCorte;
-  final DateTime inicioVigencia;
-  final DateTime finVigencia;
+  final String fechaCorte;
+  final String inicioVigencia;
+  final String finVigencia;
   final List<ReceiptItem> recibos;
 
-  const PolicyData({
+  PolicyData({
     required this.polizaId,
     required this.titular,
     required this.asegurados,
@@ -91,35 +62,26 @@ class PolicyData {
     required this.recibos,
   });
 
-  PaymentStatus statusOf(ReceiptItem r) => r.statusOn(fechaCorte);
+  double get totalAnualEstimado =>
+      recibos.fold(0.0, (sum, r) => sum + r.importe);
 
-  /// Returns a copy with [updated] replacing the receipt that has the same number.
-  PolicyData withReceipt(ReceiptItem updated) => PolicyData(
-        polizaId: polizaId,
-        titular: titular,
-        asegurados: asegurados,
-        formaPago: formaPago,
-        fechaCorte: fechaCorte,
-        inicioVigencia: inicioVigencia,
-        finVigencia: finVigencia,
-        recibos: [for (final r in recibos) r.reciboNumber == updated.reciboNumber ? updated : r],
-      );
-
-  double get totalAnualEstimado => recibos.fold(0.0, (sum, r) => sum + r.importe);
-
-  double get totalPagado => recibos.where((r) => r.isPaid).fold(0.0, (sum, r) => sum + r.importe);
+  double get totalPagado => recibos
+      .where((r) => r.isPaid)
+      .fold(0.0, (sum, r) => sum + r.importe);
 
   double get saldoPendiente => totalAnualEstimado - totalPagado;
 
-  String get formattedTotalAnual => formatCurrency(totalAnualEstimado);
-  String get formattedTotalPagado => formatCurrency(totalPagado);
-  String get formattedSaldoPendiente => formatCurrency(saldoPendiente);
+  String get formattedTotalAnual =>
+      NumberFormat.currency(locale: 'es_MX', symbol: r'$').format(totalAnualEstimado);
 
-  String get fechaCorteText => formatDate(fechaCorte);
-  String get inicioVigenciaText => formatDate(inicioVigencia);
-  String get finVigenciaText => formatDate(finVigencia);
+  String get formattedTotalPagado =>
+      NumberFormat.currency(locale: 'es_MX', symbol: r'$').format(totalPagado);
+
+  String get formattedSaldoPendiente =>
+      NumberFormat.currency(locale: 'es_MX', symbol: r'$').format(saldoPendiente);
 
   int get recibosConPagoCount => recibos.where((r) => r.isPaid).length;
 
-  double get porcentajeAvance => totalAnualEstimado > 0 ? (totalPagado / totalAnualEstimado) : 0.0;
+  double get porcentajeAvance =>
+      totalAnualEstimado > 0 ? (totalPagado / totalAnualEstimado) : 0.0;
 }
